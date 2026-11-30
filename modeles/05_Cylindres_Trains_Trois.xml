@@ -1,0 +1,364 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE nta PUBLIC '-//Uppaal Team//DTD Flat System 1.6//EN' 'http://www.it.uu.se/research/group/darts/uppaal/flat-1_6.dtd'>
+<nta>
+	<declaration>// Interrupteur analogique - modele temporise (unite = 0,1 s)
+chan handleChan, inChan, outChan;
+bool digital2as = false;
+bool as2gev = false;
+bool as_state = false;
+// Parametres de la diapositive "Analog Switch - Timed"
+const int O2C_MAX = 8;
+const int O2C_MIN = 8;
+const int C2O_MAX = 12;
+const int C2O_MIN = 12;
+const int C_MAX = 200;
+
+// Limite: discretisation par intervalles de 0,1 s de la formule d'origine.
+
+// ===== GeneralEV, pression hydraulique normalisee =====
+// Une unite UPPAAL = 0.1 seconde ; HIN constante = 360.
+// La commande E est as2gev (sortie de AnalogSwitch).
+// Pression en paliers : activation +36 / 0.1s (1s total) ;
+// desactivation -10 / 0.1s (3.6s total).
+const int HIN = 360;
+int generalHout = 0;
+
+
+// ===== Deux electrovannes trains =====
+typedef int[0,360] pression_t;
+bool cmdExtendGear = false;
+pression_t posExtendGear = 0;
+pression_t houtExtendGear = 0;
+bool cmdRetractGear = false;
+pression_t posRetractGear = 0;
+pression_t houtRetractGear = 0;
+
+// Pression d entree fournie par generalEV; recalcul quand elle varie.
+void refreshPressures() {
+  houtExtendGear = generalHout * posExtendGear / HIN;
+  houtRetractGear = generalHout * posRetractGear / HIN;
+}
+
+bool gearExtendedFront = true;
+bool gearRetractedFront = false;
+
+bool gearExtendedRight = true;
+bool gearRetractedRight = false;
+
+bool gearExtendedLeft = true;
+bool gearRetractedLeft = false;
+</declaration>
+	<template>
+		<name>EnvAnalogSwitch</name>
+		<parameter>chan &amp;handleChan, chan &amp;inChan, bool &amp;in, chan &amp;outChan</parameter>
+		<declaration>// Stimule handle et in; observe outChan.
+</declaration>
+		<location id="id0" x="0" y="0">
+			<name x="-35" y="-32">Idle</name>
+		</location>
+		<init ref="id0" />
+		<transition id="id1">
+			<source ref="id0" />
+			<target ref="id0" />
+			<label kind="synchronisation" x="-270" y="-140">handleChan!</label>
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+		<transition id="id2">
+			<source ref="id0" />
+			<target ref="id0" />
+			<label kind="synchronisation" x="-270" y="140">inChan!</label>
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+		<transition id="id3">
+			<source ref="id0" />
+			<target ref="id0" />
+			<label kind="synchronisation" x="110" y="-220">inChan!</label>
+			<label kind="assignment" x="120" y="-200">in = !in</label>
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+		<transition id="id4">
+			<source ref="id0" />
+			<target ref="id0" />
+			<label kind="synchronisation" x="180" y="140">outChan?</label>
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+	</template>
+	<template>
+		<name>AnalogSwitch</name>
+		<parameter>bool &amp;io_state, chan &amp;handleChan, chan &amp;inChan, bool &amp;in, chan &amp;outChan, bool &amp;out</parameter>
+		<declaration>clock x; // 1 unite = 0.1 s
+
+// Durée de refermeture, en dixiemes de seconde, après interruption ic2o.
+int[0,8] close_ticks = 8;
+</declaration>
+		<location id="id5" x="0" y="0">
+			<name x="-35" y="-32">open</name>
+		</location>
+		<location id="id6" x="270" y="-170">
+			<name x="235" y="-202">io2c</name>
+			<label kind="invariant" x="215" y="-148">x &lt;= close_ticks</label>
+		</location>
+		<location id="id7" x="570" y="0">
+			<name x="535" y="-32">closed</name>
+			<label kind="invariant" x="515" y="22">x &lt;= C_MAX</label>
+		</location>
+		<location id="id8" x="270" y="180">
+			<name x="235" y="148">ic2o</name>
+			<label kind="invariant" x="215" y="202">x &lt;= C2O_MAX</label>
+		</location>
+		<location id="id9" x="-25" y="340">
+			<name x="-60" y="308">blocked_open</name>
+		</location>
+		<location id="id10" x="580" y="340">
+			<name x="545" y="308">blocked_closed</name>
+		</location>
+		<location id="id11" x="540" y="180">
+			<name x="555" y="158">not_closed</name>
+			<committed />
+		</location>
+		<init ref="id5" />
+		<transition id="id12">
+			<source ref="id5" />
+			<target ref="id6" />
+			<label kind="synchronisation" x="-20" y="-150">handleChan?</label>
+			<label kind="assignment" x="-20" y="-130">x = 0, close_ticks = 8, io_state = false, out = false</label>
+		</transition>
+		<transition id="id13">
+			<source ref="id6" />
+			<target ref="id7" />
+			<label kind="guard" x="405" y="-220">x == close_ticks</label>
+			<label kind="assignment" x="405" y="-180">x = 0, io_state = true, out = in</label>
+		</transition>
+		<transition id="id14">
+			<source ref="id7" />
+			<target ref="id7" />
+			<label kind="synchronisation" x="640" y="-160">handleChan?</label>
+			<label kind="assignment" x="640" y="-140">x = 0, io_state = true, out = in</label>
+			<nail x="540" y="-30" />
+			<nail x="600" y="-30" />
+		</transition>
+		<transition id="id15">
+			<source ref="id7" />
+			<target ref="id11" />
+			<label kind="guard" x="470" y="160">x == C_MAX</label>
+			<label kind="assignment" x="470" y="200">io_state = false, out = false</label>
+		</transition>
+		<transition id="id16">
+			<source ref="id8" />
+			<target ref="id5" />
+			<label kind="assignment" x="100" y="225">io_state = false, out = false</label>
+		</transition>
+		<transition id="id17">
+			<source ref="id5" />
+			<target ref="id5" />
+			<label kind="synchronisation" x="-130" y="70">inChan?</label>
+			<label kind="assignment" x="-130" y="90">out = false</label>
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+		<transition id="id18">
+			<source ref="id5" />
+			<target ref="id5" />
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+		<transition id="id19">
+			<source ref="id6" />
+			<target ref="id6" />
+			<label kind="synchronisation" x="140" y="-100">inChan?</label>
+			<label kind="assignment" x="140" y="-80">out = false</label>
+			<nail x="240" y="-200" />
+			<nail x="300" y="-200" />
+		</transition>
+		<transition id="id20">
+			<source ref="id6" />
+			<target ref="id6" />
+			<label kind="synchronisation" x="325" y="-75">outChan!</label>
+			<nail x="240" y="-200" />
+			<nail x="300" y="-200" />
+		</transition>
+		<transition id="id21">
+			<source ref="id7" />
+			<target ref="id7" />
+			<label kind="synchronisation" x="440" y="70">inChan?</label>
+			<label kind="assignment" x="440" y="90">out = in</label>
+			<nail x="540" y="-30" />
+			<nail x="600" y="-30" />
+		</transition>
+		<transition id="id22">
+			<source ref="id7" />
+			<target ref="id7" />
+			<label kind="synchronisation" x="625" y="95">outChan!</label>
+			<nail x="540" y="-30" />
+			<nail x="600" y="-30" />
+		</transition>
+		<transition id="id23">
+			<source ref="id8" />
+			<target ref="id8" />
+			<label kind="synchronisation" x="140" y="250">inChan?</label>
+			<label kind="assignment" x="140" y="270">out = false</label>
+			<nail x="240" y="150" />
+			<nail x="300" y="150" />
+		</transition>
+		<transition id="id24">
+			<source ref="id8" />
+			<target ref="id8" />
+			<label kind="synchronisation" x="325" y="275">outChan!</label>
+			<nail x="240" y="150" />
+			<nail x="300" y="150" />
+		</transition>
+		<transition id="id25">
+			<source ref="id9" />
+			<target ref="id9" />
+			<label kind="synchronisation" x="-155" y="410">inChan?</label>
+			<label kind="assignment" x="-155" y="430">out = false</label>
+			<nail x="-55" y="310" />
+			<nail x="5" y="310" />
+		</transition>
+		<transition id="id26">
+			<source ref="id9" />
+			<target ref="id9" />
+			<label kind="synchronisation" x="30" y="435">outChan!</label>
+			<nail x="-55" y="310" />
+			<nail x="5" y="310" />
+		</transition>
+		<transition id="id27">
+			<source ref="id10" />
+			<target ref="id10" />
+			<label kind="synchronisation" x="450" y="410">inChan?</label>
+			<label kind="assignment" x="450" y="430">out = in</label>
+			<nail x="550" y="310" />
+			<nail x="610" y="310" />
+		</transition>
+		<transition id="id28">
+			<source ref="id10" />
+			<target ref="id10" />
+			<label kind="synchronisation" x="635" y="435">outChan!</label>
+			<nail x="550" y="310" />
+			<nail x="610" y="310" />
+		</transition>
+		<transition id="id29">
+			<source ref="id5" />
+			<target ref="id9" />
+			<label kind="assignment" x="-180" y="140">io_state = false, out = false</label>
+		</transition>
+		<transition id="id30">
+			<source ref="id5" />
+			<target ref="id10" />
+		</transition>
+		<transition id="id31">
+			<source ref="id6" />
+			<target ref="id9" />
+			<label kind="assignment" x="90" y="-30">io_state = false, out = false</label>
+		</transition>
+		<transition id="id32">
+			<source ref="id6" />
+			<target ref="id10" />
+			<label kind="assignment" x="350" y="-10">io_state = true, out = in</label>
+		</transition>
+		<transition id="id33">
+			<source ref="id7" />
+			<target ref="id9" />
+			<label kind="assignment" x="390" y="140">io_state = false, out = false</label>
+		</transition>
+		<transition id="id34">
+			<source ref="id7" />
+			<target ref="id10" />
+			<label kind="assignment" x="650" y="160">io_state = true, out = in</label>
+		</transition>
+		<transition id="id35">
+			<source ref="id8" />
+			<target ref="id9" />
+			<label kind="assignment" x="90" y="320">io_state = false, out = false</label>
+		</transition>
+		<transition id="id36">
+			<source ref="id8" />
+			<target ref="id10" />
+			<label kind="assignment" x="350" y="340">io_state = true, out = in</label>
+		</transition>
+		<transition id="id37">
+			<source ref="id11" />
+			<target ref="id8" />
+			<label kind="assignment" x="405" y="235">x = 0</label>
+		</transition>
+		<transition id="id38">
+			<source ref="id8" />
+			<target ref="id6" />
+			<label kind="guard" x="612" y="178">x &gt;= 0 &amp;&amp; x &lt; 1</label>
+		</transition>
+		<transition id="id39">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id40">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id41">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id42">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id43">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id44">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id45">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id46">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id47">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id48">
+			<source ref="id8" />
+			<target ref="id6" />
+			<label kind="assignment" x="586" y="263">x = 0, close_ticks = 7, io_state = false, out = false</label>
+		</transition>
+		<transition id="id49">
+			<source ref="id8" />
+			<target ref="id6" />
+			<label kind="assignment" x="595" y="238">x = 0, close_ticks = 8, io_state = false, out = false</label>
+		</transition>
+		<transition id="id50">
+			<source ref="id8" />
+			<target ref="id6" />
+			<label kind="guard" x="210" y="-25">x == 12</label>
+			<label kind="synchronisation" x="210" y="-10">handleChan?</label>
+			<label kind="assignment" x="210" y="5">x = 0, close_ticks = 8, io_state = false, out = false</label>
+		</transition>
+	</template>
+	<template><name>GeneralEV</name><declaration>clock y; // 1 unite = 0.1 seconde.
+</declaration><location id="EV0" x="0" y="0"><name x="-20" y="-25">Open</name></location><location id="EV1" x="250" y="-150"><name x="230" y="-175">Rising</name><label kind="invariant" x="230" y="-130">y &lt;= 1</label></location><location id="EV2" x="530" y="0"><name x="510" y="-25">Closed</name></location><location id="EV3" x="250" y="160"><name x="230" y="135">Falling</name><label kind="invariant" x="230" y="180">y &lt;= 1</label></location><location id="EV4" x="0" y="350"><name x="-20" y="325">BlockedOpen</name></location><location id="EV5" x="530" y="350"><name x="510" y="325">BlockedClosed</name></location><init ref="EV0" /><transition><source ref="EV0" /><target ref="EV1" /><label kind="guard" x="0" y="0">as2gev</label><label kind="assignment" x="0" y="20">y = 0</label></transition><transition><source ref="EV1" /><target ref="EV1" /><label kind="guard" x="0" y="0">as2gev &amp;&amp; y == 1 &amp;&amp; generalHout &lt; HIN - 36</label><label kind="assignment" x="0" y="20">generalHout = generalHout + 36, y = 0, refreshPressures()</label></transition><transition><source ref="EV1" /><target ref="EV2" /><label kind="guard" x="0" y="0">as2gev &amp;&amp; y == 1 &amp;&amp; generalHout &gt;= HIN - 36</label><label kind="assignment" x="0" y="20">generalHout = HIN, y = 0, refreshPressures()</label></transition><transition><source ref="EV2" /><target ref="EV3" /><label kind="guard" x="0" y="0">!as2gev</label><label kind="assignment" x="0" y="20">y = 0</label></transition><transition><source ref="EV3" /><target ref="EV3" /><label kind="guard" x="0" y="0">!as2gev &amp;&amp; y == 1 &amp;&amp; generalHout &gt; 10</label><label kind="assignment" x="0" y="20">generalHout = generalHout - 10, y = 0, refreshPressures()</label></transition><transition><source ref="EV3" /><target ref="EV0" /><label kind="guard" x="0" y="0">!as2gev &amp;&amp; y == 1 &amp;&amp; generalHout &lt;= 10</label><label kind="assignment" x="0" y="20">generalHout = 0, y = 0, refreshPressures()</label></transition><transition><source ref="EV1" /><target ref="EV3" /><label kind="guard" x="0" y="0">!as2gev</label><label kind="assignment" x="0" y="20">y = 0</label></transition><transition><source ref="EV3" /><target ref="EV1" /><label kind="guard" x="0" y="0">as2gev</label><label kind="assignment" x="0" y="20">y = 0</label></transition><transition><source ref="EV0" /><target ref="EV4" /><label kind="assignment" x="0" y="20">generalHout = 0, refreshPressures()</label></transition><transition><source ref="EV0" /><target ref="EV5" /><label kind="assignment" x="0" y="20">generalHout = HIN, refreshPressures()</label></transition><transition><source ref="EV1" /><target ref="EV4" /><label kind="assignment" x="0" y="20">generalHout = 0, refreshPressures()</label></transition><transition><source ref="EV1" /><target ref="EV5" /><label kind="assignment" x="0" y="20">generalHout = HIN, refreshPressures()</label></transition><transition><source ref="EV2" /><target ref="EV4" /><label kind="assignment" x="0" y="20">generalHout = 0, refreshPressures()</label></transition><transition><source ref="EV2" /><target ref="EV5" /><label kind="assignment" x="0" y="20">generalHout = HIN, refreshPressures()</label></transition><transition><source ref="EV3" /><target ref="EV4" /><label kind="assignment" x="0" y="20">generalHout = 0, refreshPressures()</label></transition><transition><source ref="EV3" /><target ref="EV5" /><label kind="assignment" x="0" y="20">generalHout = HIN, refreshPressures()</label></transition></template><template><name>EnvPairEV</name><declaration>// Environnement temporaire : deux commandes ON/OFF independantes.
+</declaration><location id="controllerIdle" x="0" y="0"><name x="-25" y="-25">Idle</name></location><init ref="controllerIdle" /><transition><source ref="controllerIdle" /><target ref="controllerIdle" /><label kind="assignment" x="-250" y="20">cmdExtendGear = !cmdExtendGear</label><nail x="-45" y="-30" /><nail x="45" y="-30" /></transition><transition><source ref="controllerIdle" /><target ref="controllerIdle" /><label kind="assignment" x="80" y="90">cmdRetractGear = !cmdRetractGear</label><nail x="45" y="-30" /><nail x="-45" y="-30" /></transition></template><template><name>ElectroValve</name><parameter>bool &amp;E, pression_t &amp;position, pression_t &amp;Hout</parameter><declaration>clock z; // 1 unit = 0.1 s; position hydraulique interne de 0 a 360.
+</declaration><location id="fourEV0" x="0" y="0"><name x="-42" y="-30">Open</name></location><location id="fourEV1" x="240" y="-160"><name x="198" y="-190">Rising</name><label kind="invariant" x="245" y="-142">z &lt;= 1</label></location><location id="fourEV2" x="480" y="0"><name x="438" y="-30">Closed</name></location><location id="fourEV3" x="240" y="170"><name x="198" y="140">Falling</name><label kind="invariant" x="245" y="188">z &lt;= 1</label></location><location id="fourEV4" x="0" y="360"><name x="-42" y="330">BlockedOpen</name></location><location id="fourEV5" x="480" y="360"><name x="438" y="330">BlockedClosed</name></location><init ref="fourEV0" /><transition><source ref="fourEV0" /><target ref="fourEV1" /><label kind="guard" x="70" y="-115">E</label><label kind="assignment" x="70" y="-97">z = 0</label></transition><transition><source ref="fourEV1" /><target ref="fourEV1" /><label kind="guard" x="230" y="-250">E &amp;&amp; z == 1 &amp;&amp; position &lt; 324</label><label kind="assignment" x="230" y="-232">position = position + 36, Hout = generalHout * position / HIN, z = 0</label></transition><transition><source ref="fourEV1" /><target ref="fourEV2" /><label kind="guard" x="365" y="-155">E &amp;&amp; z == 1 &amp;&amp; position &gt;= 324</label><label kind="assignment" x="365" y="-137">position = 360, Hout = generalHout, z = 0</label></transition><transition><source ref="fourEV2" /><target ref="fourEV3" /><label kind="guard" x="515" y="85">!E</label><label kind="assignment" x="515" y="103">z = 0</label></transition><transition><source ref="fourEV3" /><target ref="fourEV3" /><label kind="guard" x="195" y="260">!E &amp;&amp; z == 1 &amp;&amp; position &gt; 10</label><label kind="assignment" x="195" y="278">position = position - 10, Hout = generalHout * position / HIN, z = 0</label></transition><transition><source ref="fourEV3" /><target ref="fourEV0" /><label kind="guard" x="75" y="205">!E &amp;&amp; z == 1 &amp;&amp; position &lt;= 10</label><label kind="assignment" x="75" y="223">position = 0, Hout = 0, z = 0</label></transition><transition><source ref="fourEV1" /><target ref="fourEV3" /><label kind="guard" x="270" y="-20">!E</label><label kind="assignment" x="270" y="-2">z = 0</label></transition><transition><source ref="fourEV3" /><target ref="fourEV1" /><label kind="guard" x="65" y="5">E</label><label kind="assignment" x="65" y="23">z = 0</label></transition><transition><source ref="fourEV0" /><target ref="fourEV4" /><label kind="assignment" x="-40" y="303">position = 0, Hout = 0</label></transition><transition><source ref="fourEV0" /><target ref="fourEV5" /><label kind="assignment" x="410" y="303">position = 360, Hout = generalHout</label></transition><transition><source ref="fourEV1" /><target ref="fourEV4" /><label kind="assignment" x="-40" y="303">position = 0, Hout = 0</label></transition><transition><source ref="fourEV1" /><target ref="fourEV5" /><label kind="assignment" x="410" y="303">position = 360, Hout = generalHout</label></transition><transition><source ref="fourEV2" /><target ref="fourEV4" /><label kind="assignment" x="-40" y="303">position = 0, Hout = 0</label></transition><transition><source ref="fourEV2" /><target ref="fourEV5" /><label kind="assignment" x="410" y="303">position = 360, Hout = generalHout</label></transition><transition><source ref="fourEV3" /><target ref="fourEV4" /><label kind="assignment" x="-40" y="303">position = 0, Hout = 0</label></transition><transition><source ref="fourEV3" /><target ref="fourEV5" /><label kind="assignment" x="410" y="303">position = 360, Hout = generalHout</label></transition></template><template><name>GearCylinder</name><parameter>pression_t &amp;pExtend, pression_t &amp;pRetract, bool &amp;extended, bool &amp;retracted, int unlockDownTicks, int unlockUpTicks, int lockDownTicks, int lockUpTicks, int retractStep, int extendStep</parameter><declaration>// 1 unite de temps = 0.1 s. pos = 0 (down/extended) .. 240 (high/retracted).
+clock c;
+int[0,240] pos = 0;
+</declaration><location id="GearCylinder_0" x="0" y="0"><name x="-20" y="-28">DownLocked</name></location><location id="GearCylinder_1" x="250" y="0"><name x="230" y="-28">UnlockDown</name><label kind="invariant" x="225" y="25">c &lt;= unlockDownTicks</label></location><location id="GearCylinder_2" x="500" y="0"><name x="480" y="-28">Retracting</name><label kind="invariant" x="475" y="25">c &lt;= 1</label></location><location id="GearCylinder_3" x="750" y="0"><name x="730" y="-28">UpLocked</name></location><location id="GearCylinder_4" x="0" y="200"><name x="-20" y="172">UnlockUp</name><label kind="invariant" x="-25" y="225">c &lt;= unlockUpTicks</label></location><location id="GearCylinder_5" x="250" y="200"><name x="230" y="172">Extending</name><label kind="invariant" x="225" y="225">c &lt;= 1</label></location><location id="GearCylinder_6" x="500" y="200"><name x="480" y="172">LockUp</name><label kind="invariant" x="475" y="225">c &lt;= lockUpTicks</label></location><location id="GearCylinder_7" x="750" y="200"><name x="730" y="172">LockDown</name><label kind="invariant" x="725" y="225">c &lt;= lockDownTicks</label></location><location id="GearCylinder_8" x="0" y="400"><name x="-20" y="372">Paused</name></location><location id="GearCylinder_9" x="250" y="400"><name x="230" y="372">Blocked</name></location><init ref="GearCylinder_0" /><transition id="GearCylinder_tr0"><source ref="GearCylinder_0" /><target ref="GearCylinder_1" /><label kind="guard">pRetract &gt; 0</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr1"><source ref="GearCylinder_1" /><target ref="GearCylinder_2" /><label kind="guard">c == unlockDownTicks &amp;&amp; pRetract &gt; 0</label><label kind="assignment">c = 0, extended = false</label></transition><transition id="GearCylinder_tr2"><source ref="GearCylinder_1" /><target ref="GearCylinder_0" /><label kind="guard">pRetract == 0</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr3"><source ref="GearCylinder_2" /><target ref="GearCylinder_2" /><label kind="guard">pRetract &gt; 0 &amp;&amp; c == 1 &amp;&amp; pos &lt; 240 - retractStep</label><label kind="assignment">pos = pos + retractStep, c = 0</label></transition><transition id="GearCylinder_tr4"><source ref="GearCylinder_2" /><target ref="GearCylinder_6" /><label kind="guard">pRetract &gt; 0 &amp;&amp; c == 1 &amp;&amp; pos &gt;= 240 - retractStep</label><label kind="assignment">pos = 240, c = 0</label></transition><transition id="GearCylinder_tr5"><source ref="GearCylinder_6" /><target ref="GearCylinder_3" /><label kind="guard">c == lockUpTicks &amp;&amp; pRetract &gt; 0</label><label kind="assignment">c = 0, retracted = true</label></transition><transition id="GearCylinder_tr6"><source ref="GearCylinder_6" /><target ref="GearCylinder_8" /><label kind="guard">pRetract == 0</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr7"><source ref="GearCylinder_3" /><target ref="GearCylinder_4" /><label kind="guard">pExtend &gt; 0</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr8"><source ref="GearCylinder_4" /><target ref="GearCylinder_5" /><label kind="guard">c == unlockUpTicks &amp;&amp; pExtend &gt; 0</label><label kind="assignment">c = 0, retracted = false</label></transition><transition id="GearCylinder_tr9"><source ref="GearCylinder_4" /><target ref="GearCylinder_3" /><label kind="guard">pExtend == 0</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr10"><source ref="GearCylinder_5" /><target ref="GearCylinder_5" /><label kind="guard">pExtend &gt; 0 &amp;&amp; c == 1 &amp;&amp; pos &gt; extendStep</label><label kind="assignment">pos = pos - extendStep, c = 0</label></transition><transition id="GearCylinder_tr11"><source ref="GearCylinder_5" /><target ref="GearCylinder_7" /><label kind="guard">pExtend &gt; 0 &amp;&amp; c == 1 &amp;&amp; pos &lt;= extendStep</label><label kind="assignment">pos = 0, c = 0</label></transition><transition id="GearCylinder_tr12"><source ref="GearCylinder_7" /><target ref="GearCylinder_0" /><label kind="guard">c == lockDownTicks &amp;&amp; pExtend &gt; 0</label><label kind="assignment">c = 0, extended = true</label></transition><transition id="GearCylinder_tr13"><source ref="GearCylinder_7" /><target ref="GearCylinder_8" /><label kind="guard">pExtend == 0</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr14"><source ref="GearCylinder_2" /><target ref="GearCylinder_8" /><label kind="guard">pRetract == 0</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr15"><source ref="GearCylinder_5" /><target ref="GearCylinder_8" /><label kind="guard">pExtend == 0</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr16"><source ref="GearCylinder_8" /><target ref="GearCylinder_2" /><label kind="guard">pRetract &gt; 0 &amp;&amp; pos &lt; 240</label><label kind="assignment">c = 0, extended = false</label></transition><transition id="GearCylinder_tr17"><source ref="GearCylinder_8" /><target ref="GearCylinder_5" /><label kind="guard">pExtend &gt; 0 &amp;&amp; pos &gt; 0</label><label kind="assignment">c = 0, retracted = false</label></transition><transition id="GearCylinder_tr18"><source ref="GearCylinder_8" /><target ref="GearCylinder_6" /><label kind="guard">pRetract &gt; 0 &amp;&amp; pos == 240</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr19"><source ref="GearCylinder_8" /><target ref="GearCylinder_7" /><label kind="guard">pExtend &gt; 0 &amp;&amp; pos == 0</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr20"><source ref="GearCylinder_2" /><target ref="GearCylinder_5" /><label kind="guard">pExtend &gt; 0</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr21"><source ref="GearCylinder_5" /><target ref="GearCylinder_2" /><label kind="guard">pRetract &gt; 0</label><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr22"><source ref="GearCylinder_0" /><target ref="GearCylinder_9" /><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr23"><source ref="GearCylinder_1" /><target ref="GearCylinder_9" /><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr24"><source ref="GearCylinder_2" /><target ref="GearCylinder_9" /><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr25"><source ref="GearCylinder_3" /><target ref="GearCylinder_9" /><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr26"><source ref="GearCylinder_4" /><target ref="GearCylinder_9" /><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr27"><source ref="GearCylinder_5" /><target ref="GearCylinder_9" /><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr28"><source ref="GearCylinder_6" /><target ref="GearCylinder_9" /><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr29"><source ref="GearCylinder_7" /><target ref="GearCylinder_9" /><label kind="assignment">c = 0</label></transition><transition id="GearCylinder_tr30"><source ref="GearCylinder_8" /><target ref="GearCylinder_9" /><label kind="assignment">c = 0</label></transition></template><system>envAS = EnvAnalogSwitch(handleChan, inChan, digital2as, outChan);
+analogSwitch = AnalogSwitch(as_state, handleChan, inChan, digital2as, outChan, as2gev);
+generalEV = GeneralEV();
+envPair = EnvPairEV();
+evExtendGear = ElectroValve(cmdExtendGear, posExtendGear, houtExtendGear);
+evRetractGear = ElectroValve(cmdRetractGear, posRetractGear, houtRetractGear);
+gearFront = GearCylinder(houtExtendGear, houtRetractGear, gearExtendedFront, gearRetractedFront, 8, 8, 4, 4, 15, 20);
+gearRight = GearCylinder(houtExtendGear, houtRetractGear, gearExtendedRight, gearRetractedRight, 8, 8, 4, 4, 12, 15);
+gearLeft = GearCylinder(houtExtendGear, houtRetractGear, gearExtendedLeft, gearRetractedLeft, 8, 8, 4, 4, 12, 15);
+system envAS, analogSwitch, generalEV, envPair, evExtendGear, evRetractGear, gearFront, gearRight, gearLeft;
+</system>
+	<queries><query><formula>A[] not deadlock</formula><comment>Absence de deadlock. Les boucles d'environnement restent possibles, donc ce test ne prouve pas la progression.</comment></query><query><formula>A[] (generalHout == 0 imply (houtExtendGear == 0 &amp;&amp; houtRetractGear == 0))</formula><comment>Pas de pression de train sans pression generale.</comment></query><query><formula>E&lt;&gt; (gearFront.UpLocked &amp;&amp; gearRetractedFront)</formula><comment>Train avant rentre et capteur coherent.</comment></query><query><formula>A[] (gearFront.DownLocked imply gearExtendedFront)</formula><comment>Train avant sorti : capteur d'extension vrai.</comment></query><query><formula>E&lt;&gt; (gearRight.UpLocked &amp;&amp; gearRetractedRight)</formula><comment>Train droit rentre et capteur coherent.</comment></query><query><formula>A[] (gearRight.DownLocked imply gearExtendedRight)</formula><comment>Train droit sorti : capteur d'extension vrai.</comment></query><query><formula>E&lt;&gt; (gearLeft.UpLocked &amp;&amp; gearRetractedLeft)</formula><comment>Train gauche rentre et capteur coherent.</comment></query><query><formula>A[] (gearLeft.DownLocked imply gearExtendedLeft)</formula><comment>Train gauche sorti : capteur d'extension vrai.</comment></query><query><formula>E&lt;&gt; gearFront.Blocked</formula><comment>Panne permanente du verin de train avant atteignable.</comment></query></queries></nta>

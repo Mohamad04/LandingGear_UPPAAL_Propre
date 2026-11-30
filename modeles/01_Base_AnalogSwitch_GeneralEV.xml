@@ -1,0 +1,330 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE nta PUBLIC '-//Uppaal Team//DTD Flat System 1.6//EN' 'http://www.it.uu.se/research/group/darts/uppaal/flat-1_6.dtd'>
+<nta>
+	<declaration>// Interrupteur analogique - modele temporise (unite = 0,1 s)
+chan handleChan, inChan, outChan;
+bool digital2as = false;
+bool as2gev = false;
+bool as_state = false;
+// Parametres de la diapositive "Analog Switch - Timed"
+const int O2C_MAX = 8;
+const int O2C_MIN = 8;
+const int C2O_MAX = 12;
+const int C2O_MIN = 12;
+const int C_MAX = 200;
+
+// Limite: discretisation par intervalles de 0,1 s de la formule d'origine.
+
+// ===== GeneralEV, pression hydraulique normalisee =====
+// Une unite UPPAAL = 0.1 seconde ; HIN constante = 360.
+// La commande E est as2gev (sortie de AnalogSwitch).
+// Pression en paliers : activation +36 / 0.1s (1s total) ;
+// desactivation -10 / 0.1s (3.6s total).
+const int HIN = 360;
+int generalHout = 0;
+</declaration>
+	<template>
+		<name>EnvAnalogSwitch</name>
+		<parameter>chan &amp;handleChan, chan &amp;inChan, bool &amp;in, chan &amp;outChan</parameter>
+		<declaration>// Stimule handle et in; observe outChan.
+</declaration>
+		<location id="id0" x="0" y="0">
+			<name x="-35" y="-32">Idle</name>
+		</location>
+		<init ref="id0" />
+		<transition id="id1">
+			<source ref="id0" />
+			<target ref="id0" />
+			<label kind="synchronisation" x="-270" y="-140">handleChan!</label>
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+		<transition id="id2">
+			<source ref="id0" />
+			<target ref="id0" />
+			<label kind="synchronisation" x="-270" y="140">inChan!</label>
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+		<transition id="id3">
+			<source ref="id0" />
+			<target ref="id0" />
+			<label kind="synchronisation" x="110" y="-220">inChan!</label>
+			<label kind="assignment" x="120" y="-200">in = !in</label>
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+		<transition id="id4">
+			<source ref="id0" />
+			<target ref="id0" />
+			<label kind="synchronisation" x="180" y="140">outChan?</label>
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+	</template>
+	<template>
+		<name>AnalogSwitch</name>
+		<parameter>bool &amp;io_state, chan &amp;handleChan, chan &amp;inChan, bool &amp;in, chan &amp;outChan, bool &amp;out</parameter>
+		<declaration>clock x; // 1 unite = 0.1 s
+
+// Durée de refermeture, en dixiemes de seconde, après interruption ic2o.
+int[0,8] close_ticks = 8;
+</declaration>
+		<location id="id5" x="0" y="0">
+			<name x="-35" y="-32">open</name>
+		</location>
+		<location id="id6" x="270" y="-170">
+			<name x="235" y="-202">io2c</name>
+			<label kind="invariant" x="215" y="-148">x &lt;= close_ticks</label>
+		</location>
+		<location id="id7" x="570" y="0">
+			<name x="535" y="-32">closed</name>
+			<label kind="invariant" x="515" y="22">x &lt;= C_MAX</label>
+		</location>
+		<location id="id8" x="270" y="180">
+			<name x="235" y="148">ic2o</name>
+			<label kind="invariant" x="215" y="202">x &lt;= C2O_MAX</label>
+		</location>
+		<location id="id9" x="-25" y="340">
+			<name x="-60" y="308">blocked_open</name>
+		</location>
+		<location id="id10" x="580" y="340">
+			<name x="545" y="308">blocked_closed</name>
+		</location>
+		<location id="id11" x="540" y="180">
+			<name x="555" y="158">not_closed</name>
+			<committed />
+		</location>
+		<init ref="id5" />
+		<transition id="id12">
+			<source ref="id5" />
+			<target ref="id6" />
+			<label kind="synchronisation" x="-20" y="-150">handleChan?</label>
+			<label kind="assignment" x="-20" y="-130">x = 0, close_ticks = 8, io_state = false, out = false</label>
+		</transition>
+		<transition id="id13">
+			<source ref="id6" />
+			<target ref="id7" />
+			<label kind="guard" x="405" y="-220">x == close_ticks</label>
+			<label kind="assignment" x="405" y="-180">x = 0, io_state = true, out = in</label>
+		</transition>
+		<transition id="id14">
+			<source ref="id7" />
+			<target ref="id7" />
+			<label kind="synchronisation" x="640" y="-160">handleChan?</label>
+			<label kind="assignment" x="640" y="-140">x = 0, io_state = true, out = in</label>
+			<nail x="540" y="-30" />
+			<nail x="600" y="-30" />
+		</transition>
+		<transition id="id15">
+			<source ref="id7" />
+			<target ref="id11" />
+			<label kind="guard" x="470" y="160">x == C_MAX</label>
+			<label kind="assignment" x="470" y="200">io_state = false, out = false</label>
+		</transition>
+		<transition id="id16">
+			<source ref="id8" />
+			<target ref="id5" />
+			<label kind="assignment" x="100" y="225">io_state = false, out = false</label>
+		</transition>
+		<transition id="id17">
+			<source ref="id5" />
+			<target ref="id5" />
+			<label kind="synchronisation" x="-130" y="70">inChan?</label>
+			<label kind="assignment" x="-130" y="90">out = false</label>
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+		<transition id="id18">
+			<source ref="id5" />
+			<target ref="id5" />
+			<nail x="-30" y="-30" />
+			<nail x="30" y="-30" />
+		</transition>
+		<transition id="id19">
+			<source ref="id6" />
+			<target ref="id6" />
+			<label kind="synchronisation" x="140" y="-100">inChan?</label>
+			<label kind="assignment" x="140" y="-80">out = false</label>
+			<nail x="240" y="-200" />
+			<nail x="300" y="-200" />
+		</transition>
+		<transition id="id20">
+			<source ref="id6" />
+			<target ref="id6" />
+			<label kind="synchronisation" x="325" y="-75">outChan!</label>
+			<nail x="240" y="-200" />
+			<nail x="300" y="-200" />
+		</transition>
+		<transition id="id21">
+			<source ref="id7" />
+			<target ref="id7" />
+			<label kind="synchronisation" x="440" y="70">inChan?</label>
+			<label kind="assignment" x="440" y="90">out = in</label>
+			<nail x="540" y="-30" />
+			<nail x="600" y="-30" />
+		</transition>
+		<transition id="id22">
+			<source ref="id7" />
+			<target ref="id7" />
+			<label kind="synchronisation" x="625" y="95">outChan!</label>
+			<nail x="540" y="-30" />
+			<nail x="600" y="-30" />
+		</transition>
+		<transition id="id23">
+			<source ref="id8" />
+			<target ref="id8" />
+			<label kind="synchronisation" x="140" y="250">inChan?</label>
+			<label kind="assignment" x="140" y="270">out = false</label>
+			<nail x="240" y="150" />
+			<nail x="300" y="150" />
+		</transition>
+		<transition id="id24">
+			<source ref="id8" />
+			<target ref="id8" />
+			<label kind="synchronisation" x="325" y="275">outChan!</label>
+			<nail x="240" y="150" />
+			<nail x="300" y="150" />
+		</transition>
+		<transition id="id25">
+			<source ref="id9" />
+			<target ref="id9" />
+			<label kind="synchronisation" x="-155" y="410">inChan?</label>
+			<label kind="assignment" x="-155" y="430">out = false</label>
+			<nail x="-55" y="310" />
+			<nail x="5" y="310" />
+		</transition>
+		<transition id="id26">
+			<source ref="id9" />
+			<target ref="id9" />
+			<label kind="synchronisation" x="30" y="435">outChan!</label>
+			<nail x="-55" y="310" />
+			<nail x="5" y="310" />
+		</transition>
+		<transition id="id27">
+			<source ref="id10" />
+			<target ref="id10" />
+			<label kind="synchronisation" x="450" y="410">inChan?</label>
+			<label kind="assignment" x="450" y="430">out = in</label>
+			<nail x="550" y="310" />
+			<nail x="610" y="310" />
+		</transition>
+		<transition id="id28">
+			<source ref="id10" />
+			<target ref="id10" />
+			<label kind="synchronisation" x="635" y="435">outChan!</label>
+			<nail x="550" y="310" />
+			<nail x="610" y="310" />
+		</transition>
+		<transition id="id29">
+			<source ref="id5" />
+			<target ref="id9" />
+			<label kind="assignment" x="-180" y="140">io_state = false, out = false</label>
+		</transition>
+		<transition id="id30">
+			<source ref="id5" />
+			<target ref="id10" />
+		</transition>
+		<transition id="id31">
+			<source ref="id6" />
+			<target ref="id9" />
+			<label kind="assignment" x="90" y="-30">io_state = false, out = false</label>
+		</transition>
+		<transition id="id32">
+			<source ref="id6" />
+			<target ref="id10" />
+			<label kind="assignment" x="350" y="-10">io_state = true, out = in</label>
+		</transition>
+		<transition id="id33">
+			<source ref="id7" />
+			<target ref="id9" />
+			<label kind="assignment" x="390" y="140">io_state = false, out = false</label>
+		</transition>
+		<transition id="id34">
+			<source ref="id7" />
+			<target ref="id10" />
+			<label kind="assignment" x="650" y="160">io_state = true, out = in</label>
+		</transition>
+		<transition id="id35">
+			<source ref="id8" />
+			<target ref="id9" />
+			<label kind="assignment" x="90" y="320">io_state = false, out = false</label>
+		</transition>
+		<transition id="id36">
+			<source ref="id8" />
+			<target ref="id10" />
+			<label kind="assignment" x="350" y="340">io_state = true, out = in</label>
+		</transition>
+		<transition id="id37">
+			<source ref="id11" />
+			<target ref="id8" />
+			<label kind="assignment" x="405" y="235">x = 0</label>
+		</transition>
+		<transition id="id38">
+			<source ref="id8" />
+			<target ref="id6" />
+			<label kind="guard" x="612" y="178">x &gt;= 0 &amp;&amp; x &lt; 1</label>
+		</transition>
+		<transition id="id39">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id40">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id41">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id42">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id43">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id44">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id45">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id46">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id47">
+			<source ref="id8" />
+			<target ref="id6" />
+		</transition>
+		<transition id="id48">
+			<source ref="id8" />
+			<target ref="id6" />
+			<label kind="assignment" x="586" y="263">x = 0, close_ticks = 7, io_state = false, out = false</label>
+		</transition>
+		<transition id="id49">
+			<source ref="id8" />
+			<target ref="id6" />
+			<label kind="assignment" x="595" y="238">x = 0, close_ticks = 8, io_state = false, out = false</label>
+		</transition>
+		<transition id="id50">
+			<source ref="id8" />
+			<target ref="id6" />
+			<label kind="guard" x="210" y="-25">x == 12</label>
+			<label kind="synchronisation" x="210" y="-10">handleChan?</label>
+			<label kind="assignment" x="210" y="5">x = 0, close_ticks = 8, io_state = false, out = false</label>
+		</transition>
+	</template>
+	<template><name>GeneralEV</name><declaration>clock y; // 1 unite = 0.1 seconde.
+</declaration><location id="EV0" x="0" y="0"><name x="-20" y="-25">Open</name></location><location id="EV1" x="250" y="-150"><name x="230" y="-175">Rising</name><label kind="invariant" x="230" y="-130">y &lt;= 1</label></location><location id="EV2" x="530" y="0"><name x="510" y="-25">Closed</name></location><location id="EV3" x="250" y="160"><name x="230" y="135">Falling</name><label kind="invariant" x="230" y="180">y &lt;= 1</label></location><location id="EV4" x="0" y="350"><name x="-20" y="325">BlockedOpen</name></location><location id="EV5" x="530" y="350"><name x="510" y="325">BlockedClosed</name></location><init ref="EV0" /><transition><source ref="EV0" /><target ref="EV1" /><label kind="guard" x="0" y="0">as2gev</label><label kind="assignment" x="0" y="20">y = 0</label></transition><transition><source ref="EV1" /><target ref="EV1" /><label kind="guard" x="0" y="0">as2gev &amp;&amp; y == 1 &amp;&amp; generalHout &lt; HIN - 36</label><label kind="assignment" x="0" y="20">generalHout = generalHout + 36, y = 0</label></transition><transition><source ref="EV1" /><target ref="EV2" /><label kind="guard" x="0" y="0">as2gev &amp;&amp; y == 1 &amp;&amp; generalHout &gt;= HIN - 36</label><label kind="assignment" x="0" y="20">generalHout = HIN, y = 0</label></transition><transition><source ref="EV2" /><target ref="EV3" /><label kind="guard" x="0" y="0">!as2gev</label><label kind="assignment" x="0" y="20">y = 0</label></transition><transition><source ref="EV3" /><target ref="EV3" /><label kind="guard" x="0" y="0">!as2gev &amp;&amp; y == 1 &amp;&amp; generalHout &gt; 10</label><label kind="assignment" x="0" y="20">generalHout = generalHout - 10, y = 0</label></transition><transition><source ref="EV3" /><target ref="EV0" /><label kind="guard" x="0" y="0">!as2gev &amp;&amp; y == 1 &amp;&amp; generalHout &lt;= 10</label><label kind="assignment" x="0" y="20">generalHout = 0, y = 0</label></transition><transition><source ref="EV1" /><target ref="EV3" /><label kind="guard" x="0" y="0">!as2gev</label><label kind="assignment" x="0" y="20">y = 0</label></transition><transition><source ref="EV3" /><target ref="EV1" /><label kind="guard" x="0" y="0">as2gev</label><label kind="assignment" x="0" y="20">y = 0</label></transition><transition><source ref="EV0" /><target ref="EV4" /><label kind="assignment" x="0" y="20">generalHout = 0</label></transition><transition><source ref="EV0" /><target ref="EV5" /><label kind="assignment" x="0" y="20">generalHout = HIN</label></transition><transition><source ref="EV1" /><target ref="EV4" /><label kind="assignment" x="0" y="20">generalHout = 0</label></transition><transition><source ref="EV1" /><target ref="EV5" /><label kind="assignment" x="0" y="20">generalHout = HIN</label></transition><transition><source ref="EV2" /><target ref="EV4" /><label kind="assignment" x="0" y="20">generalHout = 0</label></transition><transition><source ref="EV2" /><target ref="EV5" /><label kind="assignment" x="0" y="20">generalHout = HIN</label></transition><transition><source ref="EV3" /><target ref="EV4" /><label kind="assignment" x="0" y="20">generalHout = 0</label></transition><transition><source ref="EV3" /><target ref="EV5" /><label kind="assignment" x="0" y="20">generalHout = HIN</label></transition></template><system>envAS = EnvAnalogSwitch(handleChan, inChan, digital2as, outChan);
+analogSwitch = AnalogSwitch(as_state, handleChan, inChan, digital2as, outChan, as2gev);
+generalEV = GeneralEV();
+system envAS, analogSwitch, generalEV;
+</system>
+	<queries>
+		<query><formula>A[] not deadlock</formula><comment>Absence de deadlock. Les boucles d'environnement restent possibles, donc ce test ne prouve pas la progression.</comment></query><query><formula>E&lt;&gt; analogSwitch.closed</formula><comment>Interrupteur ferme atteignable.</comment></query><query><formula>E&lt;&gt; analogSwitch.io2c</formula><comment>Fermeture en cours atteignable.</comment></query><query><formula>E&lt;&gt; analogSwitch.ic2o</formula><comment>Ouverture en cours atteignable.</comment></query><query><formula>A[] (analogSwitch.io2c imply (analogSwitch.x &gt;= 0 &amp;&amp; analogSwitch.x &lt;= 8))</formula><comment>Fermeture au plus 0,8 s.</comment></query><query><formula>A[] (analogSwitch.ic2o imply (analogSwitch.x &gt;= 0 &amp;&amp; analogSwitch.x &lt;= 12))</formula><comment>Ouverture au plus 1,2 s.</comment></query><query><formula>A[] (analogSwitch.closed imply (analogSwitch.x &gt;= 0 &amp;&amp; analogSwitch.x &lt;= 200))</formula><comment>Maintien ferme au plus 20 s.</comment></query><query><formula>A[] (!as_state imply !as2gev)</formula><comment>Sortie coupee tant que le switch n'est pas ferme.</comment></query><query><formula>A[] (as_state imply (as2gev == digital2as))</formula><comment>Switch ferme : la sortie suit la commande.</comment></query><query><formula>A[] (generalEV.Open imply generalHout == 0)</formula><comment>Electrovanne generale ouverte : pression nulle.</comment></query><query><formula>A[] (generalEV.Closed imply generalHout == HIN)</formula><comment>Electrovanne generale fermee : pression 360.</comment></query><query><formula>E&lt;&gt; (generalEV.Rising &amp;&amp; generalHout == 180)</formula><comment>Palier de montee a mi-pression atteignable.</comment></query><query><formula>E&lt;&gt; (analogSwitch.closed &amp;&amp; generalEV.Closed &amp;&amp; generalHout == HIN)</formula><comment>Chaine interrupteur ferme et pression generale maximale.</comment></query></queries>
+</nta>
